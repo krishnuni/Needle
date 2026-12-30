@@ -1,0 +1,12 @@
+*.csv
+*.zip
+*.gz
+*.json
+*.env
+.env*
+.venv/
+__pycache__/
+.DS_Store
+node_modules/
+private/
+downloads/

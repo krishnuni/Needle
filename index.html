@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#151614"><meta name="referrer" content="no-referrer">
+<meta name="description" content="A private, searchable record of the music you return to. Combine Spotify and Last.fm, discover patterns and sort your library by genre.">
+<title>Needle — Listening archive</title>
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header class="wrap line">
+  <div class="logo"><img src="mark.svg" alt="" width="36" height="36">Needle</div>
+  <span class="micro" id="identity">Local library</span>
+  <div class="grow"></div>
+  <button id="settings"><span aria-hidden="true">⇄</span> Sync</button>
+  <button class="strong" id="manage">Import history <b>↗</b></button>
+</header>
+<main class="wrap">
+  <div id="notice" role="status" hidden></div>
+  <section class="cover" aria-label="Most played track">
+    <div class="art" aria-hidden="true"><div class="vinyl"><div class="label"><div class="ring"></div><i></i></div></div><div class="arm"></div></div>
+    <div class="feature">
+      <div class="kicker micro"><i></i> On repeat <span id="dates"></span></div>
+      <button class="title" id="lead">Opening archive…</button>
+      <div id="by"></div>
+      <div class="metrics" id="metrics"></div>
+    </div>
+  </section>
+  <section class="timeline" aria-label="Listening over time">
+    <div class="line"><p id="insight"></p><div class="grow"></div>
+      <div id="ranges" class="switch" aria-label="Listening period">
+        <button data-days="7">7D</button><button data-days="30" aria-pressed="true">30D</button><button data-days="90">90D</button><button data-days="365">1Y</button><button data-days="0">All</button>
+      </div>
+    </div>
+    <div id="chart" aria-label="Listening counts in 52 equal intervals"></div>
+    <div class="line micro scale"><span id="first"></span><span class="grow"></span><span id="hint">Hover for counts</span><span class="grow"></span><span id="last"></span></div>
+  </section>
+  <section id="library">
+    <div class="line tools">
+      <nav id="tabs" aria-label="Browse"><button aria-pressed="true">Tracks</button><button>Artists</button><button>Genres</button><button>History</button></nav>
+      <div class="grow"></div><input id="query" aria-label="Search" type="search" placeholder="Search library" autocomplete="off">
+      <select id="filter" aria-label="Filter genre"></select><select id="sort" aria-label="Sort results"></select>
+    </div>
+    <div class="line meta"><span id="matches"></span><span class="grow"></span><button id="clear">Clear filters</button></div>
+    <div id="cols" class="row micro"></div><div id="results"></div>
+    <div class="line pages"><button id="prev">← Previous</button><span class="grow"></span><label>Page <input type="number" value="1" min="1" id="page"> of <span id="pages"></span></label><span class="grow"></span><button id="next">Next →</button></div>
+  </section>
+</main>
+<footer class="wrap line"><button id="about">How counts work</button><span class="grow"></span><span id="zone"></span><a href="https://github.com/krishnuni/Needle">Source ↗</a></footer>
+<dialog id="panel" aria-labelledby="heading"><div class="line"><h2 id="heading"></h2><span class="grow"></span><button aria-label="Close" id="close">×</button></div><div id="content"></div><p id="feedback" role="status"></p></dialog>
+<noscript>Turn on JavaScript to open the local music library.</noscript>
+</body></html>
