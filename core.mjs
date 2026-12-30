@@ -86,6 +86,7 @@ export async function recent(user,api_key,since,until,request=fetch){
   for(let p=1;p<=pages;p++){
     const params=new URLSearchParams({method:'user.getrecenttracks',format:'json',user,api_key,limit:'200',page:String(p),from:String(since),to:String(until)})
     const response=await request('https://ws.audioscrobbler.com/2.0/?'+params,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(25000)})
+    if(response.status===403)throw Error('Last.fm denied access. Check the key owner’s Pro subscription or use Ghan CSV.')
     if(!response.ok)throw Error('Last.fm could not respond. Try the CSV option.')
     const body=await response.json(),data=body.recenttracks
     if(!Array.isArray(data?.track))throw Error(body.message||'Missing recent tracks.')
@@ -96,7 +97,7 @@ export async function recent(user,api_key,since,until,request=fetch){
     for(const r of data.track){
       if(r['@attr']?.nowplaying==='true')continue
       if(!r.artist?.['#text']||!r.name||!Number.isSafeInteger(+r.date?.uts))throw Error('Incomplete Last.fm page.')
-      if(+r.date.uts<=until)rows.push([+r.date.uts,r.artist['#text'],r.name,r.album?.['#text']||''])
+      if(+r.date.uts>=since&&+r.date.uts<=until)rows.push([+r.date.uts,r.artist['#text'],r.name,r.album?.['#text']||''])
     }
     if(p<pages)await new Promise(done=>setTimeout(done,400))
   }

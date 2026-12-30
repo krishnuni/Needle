@@ -1,3 +1,4 @@
+import {mergeReplay} from './replay.mjs'
 import {blank,fromCSV,merge,validate,ghan} from './core.mjs'
 
 const decode=b=>new TextDecoder().decode(b)
@@ -72,8 +73,8 @@ export async function parse(file){
     return validate(history?fromCSV(await history.read()):await spotify(files))
   }
   if(bytes[0]===31&&bytes[1]===139){
-    const {items,events,spotifyEnd,user,edits,tags}=JSON.parse(await inflate(bytes,'gzip'))
-    return validate({...blank(),items,events,spotifyEnd,user,edits,tags})
+    const {items,events,spotifyEnd,user,edits,tags,replay=[]}=JSON.parse(await inflate(bytes,'gzip'))
+    return validate({...blank(),items,events,spotifyEnd,user,edits,tags,replay:mergeReplay(replay)})
   }
   const text=decode(bytes)
   if(text.trimStart().startsWith('['))return validate(await spotify([{name:file.name,read:async()=>text}]))

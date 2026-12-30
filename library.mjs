@@ -59,7 +59,7 @@ export async function save(value,prior){
 }
 export function importFile(file,delta=false){
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('./import.mjs',import.meta.url),{type:'module'})
+    const worker=new Worker(new URL('./import.mjs?v=1.2',import.meta.url),{type:'module'})
     worker.onerror=()=>{worker.terminate();reject(Error('Could not read this archive. Try a modern browser or a smaller CSV.'))}
     worker.onmessage=({data})=>{
       worker.terminate()
@@ -69,8 +69,8 @@ export function importFile(file,delta=false){
   })
 }
 export async function backup(db){
-  const {user,spotifyEnd,edits,tags,events,items}=db
-  const stream=new Blob([JSON.stringify({user,spotifyEnd,edits,tags,items,events})]).stream().pipeThrough(new CompressionStream('gzip'))
+  const {user,spotifyEnd,edits,tags,events,items,replay}=db
+  const stream=new Blob([JSON.stringify({user,spotifyEnd,edits,tags,items,events,replay})]).stream().pipeThrough(new CompressionStream('gzip'))
   const a=document.createElement('a')
   a.href=URL.createObjectURL(await new Response(stream).blob())
   a.download='Needle-'+new Date().toISOString().slice(0,10)+'.gz'

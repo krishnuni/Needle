@@ -1,6 +1,7 @@
-import {key,day,normal,validate,merge,cursor,recent,userOK,aggregate,ghan} from './core.mjs?v=1.1'
-import {genre,list} from './genres.mjs?v=1.1'
-import {demo,read,save,importFile,backup} from './library.mjs?v=1.1'
+import {kinds,parseReplay,mergeReplay} from './replay.mjs?v=1.2'
+import {key,day,normal,validate,merge,cursor,recent,userOK,aggregate,ghan} from './core.mjs?v=1.2'
+import {genre,list} from './genres.mjs?v=1.2'
+import {demo,read,save,importFile,backup} from './library.mjs?v=1.2'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-AU')
 const safe=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const dateFmt=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric'})
@@ -33,6 +34,7 @@ function refresh(){
   const top=stats.tracks.slice().sort((a,b)=>b.n-a.n||b.last-a.last)[0]
   const [artist,title]=db.items[top?.i]||['','No music in this period']
   set('identity',db.demo?'Demo library':db.user?'@'+db.user:'Local library')
+  $('replay').hidden=!db.replay?.length
   set('manage',db.demo?'Import history ↗':'My library ↗')
   set('lead',title);set('by',artist)
   $('lead').disabled=!top
@@ -171,10 +173,92 @@ function details(i,ev){
   })
 }
 on('about',()=>panel('Counting listens','<p>Charts count Spotify music plays of at least 30 seconds and all retained Last.fm scrobbles. History includes short plays, podcasts and skips. Hours include measured Spotify music time, even on short plays. Last.fm adds no estimated time. To find a specific day, choose All and search History for YYYY-MM-DD.</p><p>Periods count back from the newest saved record. Recent weight halves a play’s influence every 21 days. Tracks group by normalised artist and title.</p><p>Genres start with broad artist defaults. Select a track to change its genre or set an artist default. The chart divides the selected period into 52 equal intervals. A gap means no data was recorded.</p><p>Storage lives in this browser. Back up your library before clearing site data.</p>'))
+function showReplay(){
+  const years=db.replay
+  if(!years?.length)return
+  panel('Apple Music Replay',
+    '<div class="line replay-select"><select aria-label="Replay year" id="ry">'+options(years.map(y=>y.year))+'</select><select aria-label="Ranking" id="rk"></select></div>'+
+    '<div id="rtotals"></div><p class="replay-note">Annual rankings stay separate from the timeline. Apple supplies limited lists, so individual plays and totals may differ.</p>'+
+    '<input type="search" placeholder="Search this ranking" aria-label="Search this ranking" id="rq"><p id="rcount"></p><div id="ranking"></div>')
+  const selected=()=>years.find(y=>y.year===+$('ry').value)
+  const names={song:'Songs',artist:'Artists',genre:'Genres',album:'Albums'}
+  const duration=m=>m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m'
+  function draw(){
+    const kind=$('rk').value,query=normal($('rq').value)
+    const ranking=selected().rows.filter(r=>r.kind===kind)
+    const byTime=kind!=='song'&&ranking.some(r=>r.minutes!=null)
+    const score=r=>byTime?r.minutes??0:r.plays
+    ranking.sort((a,b)=>score(b)-score(a)||b.plays-a.plays)
+    const peak=score(ranking[0]||{})||1
+    const rows=ranking.map((r,i)=>{
+      if(query&&!normal([r.name,r.artist,r.genre].join(' ')).includes(query))return ''
+      const info=[r.artist,r.genre,byTime?fmt(r.plays)+' plays':''].filter(Boolean).join(' · ')
+      const span=r.first&&r.last?date(r.first)+' – '+date(r.last):''
+      return '<div class="rank"><div class="number">'+String(i+1).padStart(2,'0')+'</div>'+
+        '<div><strong>'+safe(r.name)+'</strong><small>'+safe(info)+'</small><small>'+safe(span)+'</small></div>'+
+        '<b>'+(byTime&&r.minutes!=null?duration(r.minutes):fmt(r.plays)+' plays')+'</b>'+
+        '<div class="meter"><i style="width:'+100*score(r)/peak+'%"></i></div></div>'
+    }).filter(Boolean)
+    set('rcount',rows.length+' of '+ranking.length+' entries supplied')
+    $('ranking').innerHTML=rows.join('')||'<p>No matching entries.</p>'
+    $('ranking').scrollTop=0
+  }
+  function year(){
+    const y=selected(),last=$('rk').value
+    const available=kinds.filter(k=>y.rows.some(r=>r.kind===k))
+    $('rk').innerHTML=available.map(k=>'<option value="'+k+'">'+names[k]+'</option>').join('')
+    $('rk').hidden=!available.length
+    if(available.includes(last))$('rk').value=last
+    $('rq').value=''
+    const counts=['songs','artists','genres'].filter(k=>y[k]!=null).map(k=>fmt(y[k])+' '+k)
+    $('rtotals').innerHTML='<strong>'+(y.minutes==null?'Comparison only':duration(y.minutes))+'</strong><span>'+(counts.join(' · ')||'Partial year details')+'</span>'
+    draw()
+  }
+  $('ry').onchange=year
+  $('rk').onchange=()=>{$('rq').value='';draw()}
+  $('rq').oninput=draw
+  year()
+}
+on('replay',showReplay)
+function attachReplay(){
+  const input=$('apple'),apply=$('addReplay')
+  if($('viewReplay'))on('viewReplay',showReplay)
+  input.onchange=async()=>{
+    const files=[...input.files]
+    apply.hidden=true
+    set('applePreview','')
+    if(!files.length)return
+    input.disabled=true
+    try{
+      let incoming=[]
+      for(const file of files){
+        if(file.size>20_000_000)throw Error('Choose a smaller Replay file.')
+        const data=JSON.parse(await file.text())
+        incoming=mergeReplay(incoming,parseReplay(data))
+      }
+      if(!apply.isConnected)return
+      set('applePreview',incoming.map(y=>y.year+' · '+fmt(y.rows.length)+' entries').join(' / '))
+      apply.hidden=false
+      apply.onclick=async()=>{
+        if(busy)return status('Wait for sync to finish.')
+        apply.disabled=true
+        try{
+          await commit({...db,replay:mergeReplay(db.replay||[],incoming)})
+          status('Saved Replay on this device. Your timeline is unchanged.')
+          showReplay()
+        }catch(e){status(e.message);apply.disabled=false}
+      }
+    }catch(e){if(input.isConnected)set('applePreview',e instanceof SyntaxError?'Choose a Replay JSON response in a .json or .txt file.':e.message)}
+    finally{input.disabled=false}
+  }
+}
 function manage(){
   const total=db.demo?'Try a sample or open your own archive.':fmt(db.events.length)+' saved records · '+date(db.events[0][0])+' – '+date(cursor(db))
   panel('Your library','<p>'+total+'</p><h3>Open an archive</h3><p>Choose a Needle backup (.gz), Spotify Extended Streaming History ZIP, combined history ZIP or CSV, or a Ghan CSV. Your file stays in this browser.</p><input aria-label="Choose archive" id="load" type="file" accept=".zip,.gz,.json,.csv"><p id="preview"></p><button id="confirm" class="strong" hidden></button>'+
-    (db.demo?'':'<h3>Keep a copy</h3><p>Backups include your tags and username. Sync settings stay on this device.</p><div class="line"><button id="backup">Export backup ↓</button><button id="remove">Remove local data</button></div>'))
+    (db.demo?'':'<h3>Apple Music Replay</h3><p>Add annual summaries as JSON or text. Repeated rankings merge without changing your play history.</p>'+
+    (db.replay?.length?'<button id="viewReplay">View Replay ↗</button>':'')+
+    '<label>Add Replay files<input id="apple" type="file" multiple accept=".txt,.json"></label><p id="applePreview"></p><button class="strong" id="addReplay" hidden>Save Replay</button>'+
+    '<h3>Keep a copy</h3><p>Backups include your tags, Replay summaries and username. Sync settings stay on this device.</p><div class="line"><button id="backup">Export backup ↓</button><button id="remove">Remove local data</button></div>'))
   $('load').onchange=async()=>{
     const file=$('load').files[0];if(!file)return
     const button=$('confirm');button.hidden=true;$('load').disabled=true
@@ -184,7 +268,7 @@ function manage(){
       if(!button.isConnected)return
       const match=/^(?:recenttracks|scrobbles)-(.+)-\d+\.csv$/i.exec(file.name)
       if(match&&userOK(match[1]))next.user=match[1]
-      set('preview',fmt(next.events.length)+' records · '+date(next.events[0][0])+' – '+date(cursor(next))+(next.user?' · @'+next.user:''))
+      set('preview',fmt(next.events.length)+' records · '+date(next.events[0][0])+' – '+date(cursor(next))+(next.user?' · @'+next.user:'')+(next.replay?.length?' · Replay '+next.replay.map(y=>y.year).join(', '):''))
       button.textContent=db.demo?'Open library':'Replace current library'
       button.hidden=false
       button.onclick=async()=>{
@@ -199,6 +283,7 @@ function manage(){
     finally{if(button.isConnected)$('load').disabled=false}
   }
   if(!db.demo){
+    attachReplay()
     on('backup',()=>backup(db).catch(e=>status(e.message)))
     on('remove',async()=>{
       if(!confirm('Delete this browser’s Needle library, tags and sync settings?'))return
@@ -212,8 +297,8 @@ function settings(){
   if(db.demo){manage();return}
   const last=cursor(db)
   panel('Sync Last.fm','<p>Last saved play · '+date(last)+' '+time(last)+'</p><label>Last.fm username<input autocomplete="off" id="username" value="'+safe(db.user)+'" maxlength="64"></label>'+
-    '<label>Update method<select id="mode"><option value="manual">Ghan CSV · manual</option><option value="helper">Ghan helper · on every visit</option><option value="api">Last.fm API · on every visit</option></select></label>'+
-    '<div id="credentials"><label>Last.fm API key<input id="api" type="password" autocomplete="off"></label><p>Use your own API key, never your shared secret. Stored in this browser on this GitHub Pages origin.</p></div>'+
+    '<label>Update method<select id="mode"><option value="api">Last.fm API · on every visit</option><option value="manual">Ghan CSV · manual</option><option value="helper">Ghan helper · on every visit</option></select></label>'+
+    '<div id="credentials"><label>Last.fm API key<input id="api" type="password" autocomplete="off"></label><p>Uses user.getRecentTracks. The API key owner needs Last.fm Pro. Enter only your API key, never your shared secret. Stored in this browser on this GitHub Pages origin.</p></div>'+
     '<p id="helper">Run the <a href="https://github.com/krishnuni/Needle#automatic-ghan-sync" target="_blank" rel="noopener">local helper</a> on this computer. It sends only your username and timestamp to Ghan.</p>'+
     '<div class="line"><button id="connect" class="strong"></button><button id="repair">Recheck 14 days</button></div>'+
     '<h3>Update by file</h3><p>In <a href="'+exporter+'" target="_blank" rel="noopener noreferrer">Ghan ↗</a>, choose Scrobbles and CSV. Enter <code>'+last+'</code> as Previous timestamp. Import the resulting CSV below.</p><button id="copy">Copy time & open Ghan ↗</button><label>Add downloaded plays<input type="file" id="delta" accept=".csv"></label>')
@@ -290,4 +375,3 @@ async function boot(){
   catch(e){db=demo();refresh();status('Could not load local data. '+e.message)}
 }
 boot()
-

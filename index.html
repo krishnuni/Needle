@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#151614"><meta name="referrer" content="no-referrer">
-<meta name="description" content="A private, searchable record of the music you return to. Combine Spotify and Last.fm, discover patterns and sort your library by genre.">
+<meta name="description" content="A private, searchable record of the music you return to. Combine Spotify and Last.fm, explore Apple Music Replay summaries and sort your library by genre.">
 <title>Needle — Listening archive</title>
-<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./style.css?v=1.1">
-<script type="module" src="./app.mjs?v=1.1"></script>
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./style.css?v=1.2">
+<script type="module" src="./app.mjs?v=1.2"></script>
 </head>
 <body>
 <header class="wrap line">
@@ -42,7 +42,7 @@
       <div class="grow"></div><input id="query" aria-label="Search" type="search" placeholder="Search library" autocomplete="off">
       <select id="filter" aria-label="Filter genre"></select><select id="sort" aria-label="Sort results"></select>
     </div>
-    <div class="line meta"><span id="matches"></span><span class="grow"></span><button id="clear">Clear filters</button></div>
+    <div class="line meta"><span id="matches"></span><span class="grow"></span><button id="replay" hidden>Apple Music Replay ↗</button><button id="clear">Clear filters</button></div>
     <div id="cols" class="row micro"></div><div id="results"></div>
     <div class="line pages"><button id="prev">← Previous</button><span class="grow"></span><label>Page <input type="number" value="1" min="1" id="page"> of <span id="pages"></span></label><span class="grow"></span><button id="next">Next →</button></div>
   </section>

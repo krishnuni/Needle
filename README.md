@@ -15,9 +15,19 @@ The public demo uses generated listening events. Personal archives stay in the b
 
 For a new combined library, import Spotify first. Then use **Sync** to append a Last.fm CSV. Overlapping Last.fm dates are ignored. When Spotify is absent, a complete Ghan export works on its own.
 
+## Apple Music Replay
+
+Open an existing library, then choose **My library → Apple Music Replay**. Select one or more annual Replay JSON responses saved as .json or .txt and choose **Save Replay**. The Replay button opens a separate year and ranking browser for songs, artists, genres and albums. Search a list by name or genre.
+
+Both embedded views and responses with a separate resources dictionary are supported. Entries are merged by Apple period ID. Year comparisons can add a handful of entries for an earlier year without an annual total. Rankings cover only the supplied entries, and genre totals can overlap. Annual Replay data has no complete sequence of plays, so it never changes history, listening scores or the sync timestamp. Backups preserve the summaries. Artwork, preview URLs and personal station or playlist details are omitted.
+
 ## Updates
 
 Needle always starts at the newest saved play, even after a failed update. It advances the time only after a successful import. Repeat downloads are safe. The optional **Recheck 14 days** operation catches scrobbles submitted late by an offline player.
+
+### Direct Last.fm sync
+
+Choose **Sync → Last.fm API → Save & sync** with your own valid API key and public username. The key owner needs an active Last.fm Pro subscription to read recent tracks. Enter only the API key, never a password or shared secret. The browser calls Last.fm directly on every visit. Each update uses a fixed upper bound, fetches up to 200 scrobbles per page with `user.getRecentTracks` and ignores the currently playing item until it has a timestamp. Without an eligible key, choose either Ghan option below.
 
 ### Manual Ghan sync
 
@@ -42,10 +52,6 @@ Start the helper with your own public username in place of USERNAME.
 ```
 
 While it runs, choose **Sync → Ghan helper → Save & sync**. Opening the site again checks for newer plays. If prompted, allow the site to contact the local helper. Stop with Ctrl+C. The helper binds to 127.0.0.1 on port 42681, checks the origin and the configured account, and discards temporary downloads. Ghan receives your username and the timestamp. Its form may change. An unavailable helper, browser restriction or failed export leaves the archive intact. The manual option works without the companion.
-
-### Direct Last.fm sync
-
-Choose **Last.fm API** and supply your own valid API key and public username to update on each page load without a helper. Never enter your password or shared secret. Requests go directly to Last.fm. Availability depends on your API access. Each sync uses a fixed upper bound, pages through user.getRecentTracks and ignores the currently playing item until it has a timestamp.
 
 ## Counting and storage
 
