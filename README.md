@@ -25,7 +25,9 @@ Open **Sync → Copy time & open Ghan**. In [the Ghan exporter](https://mainstre
 
 ### Automatic Ghan sync
 
-The static site cannot operate a form on another origin or read files from Downloads. This optional local companion uses an isolated Chromium session to fill the same public form, then returns the CSV to Needle. It needs Python 3.10 or newer and Playwright. From a checkout on macOS or Linux run the following commands once.
+On macOS, run `zsh Start-Needle.command` from the project folder. The launcher asks for your username and confirms installation of the browser dependency on the first run. Leave the terminal open, then select **Sync → Ghan helper → Save & sync**.
+
+The static site cannot operate a form on another origin or read files from Downloads. This optional local companion uses an isolated Chromium session to fill the same public form, then returns the CSV to Needle. It needs Python 3.10 or newer and Playwright. For manual setup on macOS or Linux, run these commands once.
 
 ```sh
 python3 -m venv .venv
@@ -49,7 +51,7 @@ Choose **Last.fm API** and supply your own valid API key and public username to 
 
 - The importer runs in a worker. It reads only the expected entries in stored or deflated ZIPs. IP addresses, locations and device identifiers are excluded from the saved library.
 - IndexedDB holds a dictionary of track metadata and a time-ordered array of events. A revision check inside the write transaction protects edits across tabs. IndexedDB and key storage are scoped to the site origin, which other Pages projects on the same hostname share. For a dedicated origin, run a local copy.
-- History includes skips and non-music records. Rankings count Spotify tracks played for at least 30 seconds plus scrobbles. Last.fm durations are unknown and never counted toward measured time.
+- History includes skips and non-music records. Select All and search History by a local date such as `2025-05-03`. Spotify music hours include short plays. Rankings count Spotify tracks played for at least 30 seconds plus scrobbles. Last.fm durations are unknown and never counted toward measured time.
 - **Recent weight** gives a play from three weeks ago half the weight of a play at the archive’s endpoint. Periods use the timestamp of the newest record so older archives remain browsable.
 - Genres are editable artist-level suggestions from a small built-in catalogue. Unmatched artists appear under **Untagged**. Spelling variants and artists with the same name can affect grouping.
 

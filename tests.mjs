@@ -23,6 +23,7 @@ const sp=validate(fromCSV(raw))
 check(sp.items.length===1&&sp.events[0][3]===true,'Track dictionary')
 const counts=aggregate(sp,0,()=> 'Jazz')
 check(counts.count===1&&counts.history.length===2,'Skip history')
+check(Math.round(counts.hours*3600000)===59999,'Short plays count as measured time')
 check(counts.bins.reduce((x,y)=>x+y,0)===1,'Histogram')
 check(aggregate(db,0,()=> 'Jazz').hours===0,'Scrobbles do not invent time')
 const item=['Air','Playground Love',null,null,'track','audio']

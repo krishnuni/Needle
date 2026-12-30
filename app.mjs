@@ -40,7 +40,7 @@ function refresh(){
   on('lead',()=>details(top.i))
   set('dates',period?'Last '+period+' days':'All time')
   $('metrics').innerHTML='<span><b>'+fmt(top?.n||0)+'</b> plays</span><span><b>'+fmt(stats.tracks.length)+'</b> tracks</span><span><b>'+fmt(stats.artists.length)+'</b> artists</span>'
-  $('insight').innerHTML='<b>'+fmt(stats.count)+' listens</b> · '+(stats.unknown===stats.count?'Last.fm':fmt(Math.round(stats.hours*10)/10)+' h on Spotify'+(stats.unknown?' + '+fmt(stats.unknown)+' scrobbles':''))
+  $('insight').innerHTML='<b>'+fmt(stats.count)+' listens</b> · '+(stats.unknown===stats.count&&!stats.hours?'Last.fm':fmt(Math.round(stats.hours*10)/10)+' h on Spotify'+(stats.unknown?' + '+fmt(stats.unknown)+' scrobbles':''))
   set('first',date(start));set('last',date(end))
   const peak=Math.max(1,...stats.bins)
   const bins=stats.bins.map((count,i)=>{
@@ -56,7 +56,7 @@ function refresh(){
   })
   $('chart').replaceChildren(...bins)
   const selected=$('filter').value
-  const labels=[...new Set(stats.styles)].sort()
+  const labels=[...new Set(stats.history.map(j=>stats.styles[db.events[j][1]]))].sort()
   $('filter').innerHTML='<option value="">All genres</option>'+options(labels)
   if(labels.includes(selected))$('filter').value=selected
   if(db.demo)status('Sample plays · Import an archive to explore your own listening history.')
@@ -69,6 +69,7 @@ function tab(name){
   $('sort').innerHTML=options(modes)
   $('filter').hidden=name==='Genres'
   if(name==='Genres')$('filter').value=''
+  $('query').placeholder=name==='History'?'Search or YYYY-MM-DD':'Search library'
   filter()
 }
 const itemName=r=>active==='Genres'?r.k:db.items[r.i][active==='Artists'?0:1]||''
@@ -77,12 +78,16 @@ function filter(){
   page=1
   if(!stats)return
   const query=normal($('query').value).split(' ').filter(Boolean),style=$('filter').value,sort=$('sort').value
+  const stamp=active==='History'?$('query').value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/):null
+  const dayStart=stamp?new Date(+stamp[1],+stamp[2]-1,+stamp[3]).getTime()/1000:0
+  const dayEnd=stamp?new Date(+stamp[1],+stamp[2]-1,+stamp[3]+1).getTime()/1000:0
+  if(stamp)query.length=0
   const matches=db.items.map((item,i)=>{
     const name=active==='Genres'?stats.styles[i]:item.slice(0,3).join(' ')+' '+stats.styles[i]
     return (!style||style===stats.styles[i])&&(!query.length||query.every(word=>normal(name).includes(word)))
   })
   if(active==='History'){
-    results=stats.history.filter(j=>matches[db.events[j][1]])
+    results=stats.history.filter(j=>matches[db.events[j][1]]&&(!stamp||(db.events[j][0]>=dayStart&&db.events[j][0]<dayEnd)))
     if(sort==='Oldest')results.reverse()
     if(sort==='Longest')results.sort((a,b)=>(db.events[b][2]??-1)-(db.events[a][2]??-1))
     if(sort==='Title'||sort==='Genre'){
@@ -103,7 +108,7 @@ function length(ms){
 }
 function render(){
   const history=active==='History',group=active==='Genres',art=active==='Artists'
-  const cols=['#',history?'Track / Artist':group?'Genre':art?'Artist':'Track / Artist',history?'Source':group||art?'Latest track':'Album',history?'Played':group?'Latest artist':'Genre',history?'Date':'Plays',history?'Time':'Last played']
+  const cols=['#',history?'Track / Artist':group?'Genre':art?'Artist':'Track / Artist',history?'Source':group||art?'Latest track':'Album',history?'Played':group?'Latest artist':'Genre',history?'Date':$('sort').value==='Time played'?'Min:sec':$('sort').value==='Recent weight'?'Score':'Plays',history?'Time':$('sort').value==='First played'?'First played':'Last played']
   $('cols').innerHTML=cols.map(c=>'<span>'+c+'</span>').join('')
   const pages=Math.ceil(results.length/qsize)||1
   page=Math.max(1,Math.min(pages,Math.floor(page)||1))
@@ -116,9 +121,10 @@ function render(){
     const sub=group?'Browse tracks':art?'Browse artist':artist
     const info=history?(medium?'Spotify':'Last.fm'):art||group?title:album
     const tag=history?length(ms)+(skip?' · Skip':''):group?artist:r.genre
-    const n=history?date(ts).slice(0,6):fmt(r.n)
-    const extra=history?time(ts):date(ts)
-    return '<button class="row" data-row="'+(first+j)+'"><span class="number">'+String(first+j+1).padStart(2,'0')+'</span><span title="'+safe(name)+'"><b>'+safe(name||'Unknown')+'</b><small>'+safe(sub)+'</small></span><span class="dim">'+safe(info||'—')+'</span><span class="pill">'+safe(tag)+'</span><span>'+n+'</span><span class="number">'+extra+'</span></button>'
+    const n=history?date(ts):$('sort').value==='Time played'?(r.measured?length(r.ms):'—'):$('sort').value==='Recent weight'?r.score.toFixed(2):fmt(r.n)
+    const extra=history?time(ts):date($('sort').value==='First played'?r.first:ts)
+    const value=history?'<span class="eventdate">'+n+'</span>':'<span>'+n+'</span>'
+    return '<button class="row" data-row="'+(first+j)+'"><span class="number">'+String(first+j+1).padStart(2,'0')+'</span><span title="'+safe(name)+'"><b>'+safe(name||'Unknown')+'</b><small>'+safe(sub)+'</small></span><span class="dim">'+safe(info||'—')+'</span><span class="pill">'+safe(tag)+'</span>'+value+'<span class="number">'+extra+'</span></button>'
   }).join('')||'<p class="dim">Nothing matches this selection. Try another period or clear the filters.</p>'
 }
 on('results',e=>{
@@ -164,7 +170,7 @@ function details(i,ev){
     try{await commit(next);$('panel').close()}catch(e){status(e.message)}
   })
 }
-on('about',()=>panel('Counting listens','<p>Charts count Spotify music plays of at least 30 seconds and all retained Last.fm scrobbles. History includes short plays, podcasts and skips. Unknown durations stay blank.</p><p>Periods count back from the newest saved record. Recent weight halves a play’s influence every 21 days. Tracks group by normalised artist and title.</p><p>Genres start with broad artist defaults. Select a track to change its genre or set an artist default. The chart divides the selected period into 52 equal intervals. A gap means no data was recorded.</p><p>Storage lives in this browser. Back up your library before clearing site data.</p>'))
+on('about',()=>panel('Counting listens','<p>Charts count Spotify music plays of at least 30 seconds and all retained Last.fm scrobbles. History includes short plays, podcasts and skips. Hours include measured Spotify music time, even on short plays. Last.fm adds no estimated time. To find a specific day, choose All and search History for YYYY-MM-DD.</p><p>Periods count back from the newest saved record. Recent weight halves a play’s influence every 21 days. Tracks group by normalised artist and title.</p><p>Genres start with broad artist defaults. Select a track to change its genre or set an artist default. The chart divides the selected period into 52 equal intervals. A gap means no data was recorded.</p><p>Storage lives in this browser. Back up your library before clearing site data.</p>'))
 function manage(){
   const total=db.demo?'Try a sample or open your own archive.':fmt(db.events.length)+' saved records · '+date(db.events[0][0])+' – '+date(cursor(db))
   panel('Your library','<p>'+total+'</p><h3>Open an archive</h3><p>Choose a Needle backup (.gz), Spotify Extended Streaming History ZIP, combined history ZIP or CSV, or a Ghan CSV. Your file stays in this browser.</p><input aria-label="Choose archive" id="load" type="file" accept=".zip,.gz,.json,.csv"><p id="preview"></p><button id="confirm" class="strong" hidden></button>'+
@@ -185,7 +191,7 @@ function manage(){
         if(busy)return status('Wait for this sync to finish.')
         button.disabled=true
         try{
-          restoreControls();await commit(next);localStorage.removeItem('needle-api')
+          restoreControls();tab('Tracks');await commit(next);localStorage.removeItem('needle-api')
           $('panel').close();status('Saved on this device. Open Sync to add new plays.')
         }catch(e){status(e.message);button.disabled=false}
       }
@@ -279,6 +285,7 @@ async function sync(repair=false){
 }
 set('zone',Intl.DateTimeFormat().resolvedOptions().timeZone)
 async function boot(){
+  tab("Tracks")
   try{db=await read()||demo();refresh();await sync()}
   catch(e){db=demo();refresh();status('Could not load local data. '+e.message)}
 }

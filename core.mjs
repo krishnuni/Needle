@@ -117,8 +117,10 @@ export function aggregate(db,days,genreOf){
   for(let j=db.events.length-1;j>=0&&db.events[j][0]>=start;j--)history.push(j)
   for(let j=history.length-1;j>=0;j--){
     const [ts,i,ms]=db.events[history[j]]
-    if(db.items[i][4]!=='track'||(ms!=null&&ms<30000))continue
-    count++;if(ms==null)unknown++;else hours+=ms/3600000
+    if(db.items[i][4]!=='track')continue
+    if(ms!=null)hours+=ms/3600000
+    if(ms!=null&&ms<30000)continue
+    count++;if(ms==null)unknown++
     const genre=styles[i]
     add(tracks,keys[i],i,ts,ms,genre).genre=genre
     add(artists,names[i],i,ts,ms,genre)
