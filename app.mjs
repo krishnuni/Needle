@@ -1,6 +1,6 @@
-import {key,day,normal,validate,merge,cursor,recent,userOK,aggregate,ghan} from './core.mjs'
-import {genre,list} from './genres.mjs'
-import {demo,read,save,importFile,backup} from './library.mjs'
+import {key,day,normal,validate,merge,cursor,recent,userOK,aggregate,ghan} from './core.mjs?v=1.1'
+import {genre,list} from './genres.mjs?v=1.1'
+import {demo,read,save,importFile,backup} from './library.mjs?v=1.1'
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-AU')
 const safe=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const dateFmt=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric'})
